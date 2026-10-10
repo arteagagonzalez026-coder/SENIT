@@ -1,14 +1,17 @@
-package com.example.cenit.presentation.login
+﻿package com.example.cenit.presentation.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cenit.domain.repository.UsuarioRepository
+import com.example.cenit.security.PasswordHasher
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class LoginUiState(
@@ -24,10 +27,8 @@ sealed interface LoginEvent {
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    private val usuarioRepository: UsuarioRepository
-    // TODO: inyectar un PasswordHasher (ej. BCrypt) en cuanto se defina la
-    // estrategia de hasheo real; por ahora la comparación es en texto plano,
-    // solo para poder probar el flujo de UI de punta a punta.
+    private val usuarioRepository: UsuarioRepository,
+    private val passwordHasher: PasswordHasher
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -46,8 +47,9 @@ class LoginViewModel @Inject constructor(
 
     fun iniciarSesion() {
         val estado = _uiState.value
+        val correo = estado.correo.trim().lowercase()
 
-        if (estado.correo.isBlank() || estado.password.isBlank()) {
+        if (correo.isBlank() || estado.password.isBlank()) {
             _uiState.update { it.copy(error = "Ingresa tu correo y contraseña") }
             return
         }
@@ -55,9 +57,14 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
 
-            val usuario = usuarioRepository.obtenerPorCorreo(estado.correo)
+            val usuario = usuarioRepository.obtenerPorCorreo(correo)
 
-            if (usuario == null || usuario.passwordHash != estado.password) {
+            // El hash es costoso a propósito: se calcula fuera del hilo principal.
+            // Mismo mensaje de error si el correo no existe o la contraseña es incorrecta.
+            if (usuario == null || !withContext(Dispatchers.Default) {
+                    passwordHasher.verify(estado.password, usuario.passwordHash)
+                }
+            ) {
                 _uiState.update {
                     it.copy(cargando = false, error = "Correo o contraseña incorrectos")
                 }
