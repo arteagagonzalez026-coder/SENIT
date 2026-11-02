@@ -4,12 +4,14 @@ import com.example.cenit.data.repository.DiaSeguimientoRepositoryImpl
 import com.example.cenit.data.repository.PerfilRepositoryImpl
 import com.example.cenit.data.repository.RecomendacionRepositoryImpl
 import com.example.cenit.data.repository.RegistroDiarioRepositoryImpl
+import com.example.cenit.data.repository.RutinaRepositoryImpl
 import com.example.cenit.data.repository.SituacionRepositoryImpl
 import com.example.cenit.data.repository.UsuarioRepositoryImpl
 import com.example.cenit.domain.repository.DiaSeguimientoRepository
 import com.example.cenit.domain.repository.PerfilRepository
 import com.example.cenit.domain.repository.RecomendacionRepository
 import com.example.cenit.domain.repository.RegistroDiarioRepository
+import com.example.cenit.domain.repository.RutinaRepository
 import com.example.cenit.domain.repository.SituacionRepository
 import com.example.cenit.domain.repository.UsuarioRepository
 import dagger.Binds
@@ -45,4 +47,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindRecomendacionRepository(impl: RecomendacionRepositoryImpl): RecomendacionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRutinaRepository(impl: RutinaRepositoryImpl): RutinaRepository
 }

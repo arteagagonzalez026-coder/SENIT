@@ -1,4 +1,4 @@
-package com.example.cenit.data.local.dao
+﻿package com.example.cenit.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -17,11 +17,13 @@ interface DiaSeguimientoDao {
     @Update
     suspend fun actualizar(dia: DiaSeguimientoEntity)
 
-    // Para saber si el perfil ya "comenzó su seguimiento" hoy, y mostrar
-    // el estado correcto en la card principal de Mi Día.
     @Query("SELECT * FROM dia_seguimiento WHERE perfilId = :perfilId AND fecha = :fechaMedianoche LIMIT 1")
     fun observarDelDia(perfilId: Long, fechaMedianoche: Long): Flow<DiaSeguimientoEntity?>
 
     @Query("SELECT * FROM dia_seguimiento WHERE perfilId = :perfilId AND fecha = :fechaMedianoche LIMIT 1")
     suspend fun obtenerDelDia(perfilId: Long, fechaMedianoche: Long): DiaSeguimientoEntity?
+
+    // Días de seguimiento dentro de un rango (para las estadísticas de Progreso)
+    @Query("SELECT * FROM dia_seguimiento WHERE perfilId = :perfilId AND fecha BETWEEN :desde AND :hasta ORDER BY fecha ASC")
+    fun observarEnRango(perfilId: Long, desde: Long, hasta: Long): Flow<List<DiaSeguimientoEntity>>
 }

@@ -1,6 +1,7 @@
-package com.example.cenit.di
+﻿package com.example.cenit.di
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -10,6 +11,8 @@ import com.example.cenit.data.local.dao.DiaSeguimientoDao
 import com.example.cenit.data.local.dao.PerfilDao
 import com.example.cenit.data.local.dao.RecomendacionDao
 import com.example.cenit.data.local.dao.RegistroDiarioDao
+import com.example.cenit.data.local.dao.RutinaDao
+import com.example.cenit.data.local.dao.RutinaEstadoDao
 import com.example.cenit.data.local.dao.SituacionDao
 import com.example.cenit.data.local.dao.UsuarioDao
 import dagger.Module
@@ -38,24 +41,22 @@ object DatabaseModule {
             AppDatabase.DATABASE_NAME
         )
             .addCallback(object : RoomDatabase.Callback() {
-                override fun onCreate(db: SupportSQLiteDatabase) {
-                    super.onCreate(db)
+                // onOpen (y no onCreate) porque onCreate no se ejecuta cuando Room recrea las
+                // tablas por migración destructiva. Los ids son fijos y el insert usa IGNORE,
+                // así que repetirlo en cada apertura no duplica nada.
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    super.onOpen(db)
                     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                         try {
                             instance.situacionDao().insertarTodas(SeedData.situaciones)
                             instance.recomendacionDao().insertarTodas(SeedData.recomendaciones)
-                            android.util.Log.d("CenitSeed", "Seed insertado: ${SeedData.situaciones.size} situaciones, ${SeedData.recomendaciones.size} recomendaciones")
                         } catch (e: Exception) {
-                            android.util.Log.e("CenitSeed", "Error insertando seed data", e)
+                            Log.e("CenitSeed", "Error insertando seed data", e)
                         }
                     }
                 }
             })
-            // TODO: reemplazar por migraciones reales (Migration(1, 2) {...}) antes de
-            // lanzar a producción. Por ahora, mientras seguimos cambiando el esquema
-            // durante el desarrollo, esto evita el crash de "no migration found" y
-            // simplemente recrea la base de datos (se pierden los datos de prueba
-            // cada vez que sube la versión — hay que desinstalar la app para probar).
+            // TODO: reemplazar por migraciones reales antes de publicar la app.
             .fallbackToDestructiveMigration()
             .build()
 
@@ -79,4 +80,10 @@ object DatabaseModule {
 
     @Provides
     fun provideDiaSeguimientoDao(db: AppDatabase): DiaSeguimientoDao = db.diaSeguimientoDao()
+
+    @Provides
+    fun provideRutinaDao(db: AppDatabase): RutinaDao = db.rutinaDao()
+
+    @Provides
+    fun provideRutinaEstadoDao(db: AppDatabase): RutinaEstadoDao = db.rutinaEstadoDao()
 }

@@ -11,9 +11,13 @@ import com.example.cenit.presentation.iniciodia.InicioDiaScreen
 import com.example.cenit.presentation.login.LoginScreen
 import com.example.cenit.presentation.midia.MiDiaScreen
 import com.example.cenit.presentation.perfil.PerfilSelectionScreen
+import com.example.cenit.presentation.progreso.ProgresoScreen
 import com.example.cenit.presentation.recomendacion.RecomendacionScreen
 import com.example.cenit.presentation.register.RegisterScreen
 import com.example.cenit.presentation.registrarevento.RegistrarEventoScreen
+import com.example.cenit.presentation.resumendia.ResumenDiaScreen
+import com.example.cenit.presentation.rutinas.RutinaFormScreen
+import com.example.cenit.presentation.rutinas.RutinasScreen
 
 object Rutas {
     const val LOGIN = "login"
@@ -23,12 +27,20 @@ object Rutas {
     const val INICIO_DIA = "inicio_dia/{perfilId}"
     const val REGISTRAR_EVENTO = "registrar_evento/{perfilId}"
     const val RECOMENDACION = "recomendacion/{situacionId}"
+    const val RESUMEN_DIA = "resumen_dia/{perfilId}"
+    const val PROGRESO = "progreso/{perfilId}"
+    const val RUTINAS = "rutinas/{perfilId}"
+    const val RUTINA_FORM = "rutina_form/{perfilId}/{rutinaId}"
 
     fun seleccionPerfil(usuarioId: Long) = "seleccion_perfil/$usuarioId"
     fun miDia(perfilId: Long) = "mi_dia/$perfilId"
     fun inicioDia(perfilId: Long) = "inicio_dia/$perfilId"
     fun registrarEvento(perfilId: Long) = "registrar_evento/$perfilId"
     fun recomendacion(situacionId: Long) = "recomendacion/$situacionId"
+    fun resumenDia(perfilId: Long) = "resumen_dia/$perfilId"
+    fun progreso(perfilId: Long) = "progreso/$perfilId"
+    fun rutinas(perfilId: Long) = "rutinas/$perfilId"
+    fun rutinaForm(perfilId: Long, rutinaId: Long) = "rutina_form/$perfilId/$rutinaId"
 }
 
 @Composable
@@ -89,6 +101,15 @@ fun CenitNavGraph(
                 },
                 onRegistrarEvento = {
                     navController.navigate(Rutas.registrarEvento(perfilId))
+                },
+                onVerResumenDia = {
+                    navController.navigate(Rutas.resumenDia(perfilId))
+                },
+                onVerProgreso = {
+                    navController.navigate(Rutas.progreso(perfilId))
+                },
+                onVerRutinas = {
+                    navController.navigate(Rutas.rutinas(perfilId))
                 }
             )
         }
@@ -123,6 +144,73 @@ fun CenitNavGraph(
         ) {
             RecomendacionScreen(
                 onContinuar = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(
+            route = Rutas.RESUMEN_DIA,
+            arguments = listOf(navArgument("perfilId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val perfilId = backStackEntry.arguments?.getLong("perfilId") ?: 0L
+            ResumenDiaScreen(
+                onFinalizado = {
+                    navController.popBackStack()
+                },
+                onRegistrarEvento = {
+                    navController.navigate(Rutas.registrarEvento(perfilId))
+                },
+                onVolver = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(
+            route = Rutas.PROGRESO,
+            arguments = listOf(navArgument("perfilId") { type = NavType.LongType })
+        ) {
+            ProgresoScreen(
+                onVolver = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(
+            route = Rutas.RUTINAS,
+            arguments = listOf(navArgument("perfilId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val perfilId = backStackEntry.arguments?.getLong("perfilId") ?: 0L
+            RutinasScreen(
+                onVolver = {
+                    navController.popBackStack()
+                },
+                onNuevaRutina = {
+                    navController.navigate(Rutas.rutinaForm(perfilId, 0L))
+                },
+                onEditarRutina = { rutinaId ->
+                    navController.navigate(Rutas.rutinaForm(perfilId, rutinaId))
+                },
+                onIrARecomendacion = { situacionId ->
+                    navController.navigate(Rutas.recomendacion(situacionId))
+                }
+            )
+        }
+
+        composable(
+            route = Rutas.RUTINA_FORM,
+            arguments = listOf(
+                navArgument("perfilId") { type = NavType.LongType },
+                navArgument("rutinaId") { type = NavType.LongType }
+            )
+        ) {
+            RutinaFormScreen(
+                onTerminado = {
+                    navController.popBackStack()
+                },
+                onVolver = {
                     navController.popBackStack()
                 }
             )

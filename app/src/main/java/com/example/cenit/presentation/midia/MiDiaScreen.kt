@@ -1,6 +1,7 @@
-package com.example.cenit.presentation.midia
+﻿package com.example.cenit.presentation.midia
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,8 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
+
 @Composable
 fun MiDiaScreen(
     onRegistrarEvento: () -> Unit = {},
@@ -73,6 +74,17 @@ fun MiDiaScreen(
             return@Scaffold
         }
 
+        val textoHero = when {
+            uiState.diaFinalizado -> "El día de ${uiState.nombrePerfil} ya quedó registrado. ¡Buen trabajo!"
+            uiState.yaComenzoSeguimiento -> "El seguimiento de ${uiState.nombrePerfil} está en curso"
+            else -> "¿Cómo comienza hoy el día de ${uiState.nombrePerfil}?"
+        }
+        val textoBoton = when {
+            uiState.diaFinalizado -> "Ver resumen del día"
+            uiState.yaComenzoSeguimiento -> "Finalizar el día"
+            else -> "Comenzar seguimiento"
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -82,9 +94,8 @@ fun MiDiaScreen(
         ) {
             Spacer(Modifier.height(16.dp))
 
-            // --- Saludo (real) ---
             Text(
-                text = "Buenos días, ${uiState.nombreUsuario}",
+                text = "${uiState.saludo}, ${uiState.nombreUsuario}",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -96,7 +107,7 @@ fun MiDiaScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // --- Hero card: comenzar seguimiento (real: cambia si ya se inició) ---
+            // --- Tarjeta principal: cambia según el estado del día ---
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -124,10 +135,7 @@ fun MiDiaScreen(
                     }
                     Spacer(Modifier.width(16.dp))
                     Text(
-                        text = if (uiState.yaComenzoSeguimiento)
-                            "Ya iniciaste el seguimiento de ${uiState.nombrePerfil} hoy"
-                        else
-                            "¿Cómo comienza hoy el día de ${uiState.nombrePerfil}?",
+                        text = textoHero,
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
@@ -135,8 +143,9 @@ fun MiDiaScreen(
                 }
                 Spacer(Modifier.height(20.dp))
                 Button(
-                    onClick = onComenzarSeguimiento,
-                    enabled = !uiState.yaComenzoSeguimiento,
+                    onClick = {
+                        if (uiState.yaComenzoSeguimiento) onVerResumenDia() else onComenzarSeguimiento()
+                    },
                     shape = RoundedCornerShape(100),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -146,16 +155,13 @@ fun MiDiaScreen(
                         .fillMaxWidth()
                         .height(56.dp)
                 ) {
-                    Text(
-                        if (uiState.yaComenzoSeguimiento) "Seguimiento en curso" else "Comenzar seguimiento",
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    Text(textoBoton, style = MaterialTheme.typography.labelMedium)
                 }
             }
 
             Spacer(Modifier.height(16.dp))
 
-            // --- Progreso del día (real: positivos vs total de eventos de hoy) ---
+            // --- Progreso del día ---
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -192,7 +198,6 @@ fun MiDiaScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // --- Acciones rápidas ---
             Text(
                 text = "Acciones rápidas",
                 style = MaterialTheme.typography.labelSmall,
@@ -218,7 +223,7 @@ fun MiDiaScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // --- Recordatorio: sigue estático (depende de la entidad Rutina, pendiente) ---
+            // Recordatorio: sigue estático hasta que exista la entidad Rutina
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -239,7 +244,7 @@ fun MiDiaScreen(
                         color = MaterialTheme.colorScheme.tertiary
                     )
                     Text(
-                        "Aún no hay rutinas configuradas", // TODO: real cuando exista Rutina
+                        uiState.recordatorio,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )

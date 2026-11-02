@@ -1,4 +1,4 @@
-package com.example.cenit.data.repository
+﻿package com.example.cenit.data.repository
 
 import com.example.cenit.data.local.dao.DiaSeguimientoDao
 import com.example.cenit.data.local.entity.DiaSeguimientoEntity
@@ -21,4 +21,7 @@ class DiaSeguimientoRepositoryImpl @Inject constructor(
 
     override suspend fun obtenerDelDia(perfilId: Long, fechaMedianoche: Long): DiaSeguimientoEntity? =
         diaSeguimientoDao.obtenerDelDia(perfilId, fechaMedianoche)
+
+    override fun observarEnRango(perfilId: Long, desde: Long, hasta: Long): Flow<List<DiaSeguimientoEntity>> =
+        diaSeguimientoDao.observarEnRango(perfilId, desde, hasta)
 }
