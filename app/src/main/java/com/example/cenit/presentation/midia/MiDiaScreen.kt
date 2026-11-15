@@ -53,13 +53,14 @@ fun MiDiaScreen(
     onVerResumenDia: () -> Unit = {},
     onVerProgreso: () -> Unit = {},
     onComenzarSeguimiento: () -> Unit = {},
+    onVerPerfil: () -> Unit = {},
     viewModel: MiDiaViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { BottomNavCenit() }
+        bottomBar = { BottomNavCenit(onVerProgreso = onVerProgreso, onVerPerfil = onVerPerfil) }
     ) { innerPadding ->
 
         if (uiState.cargando) {
@@ -223,7 +224,7 @@ fun MiDiaScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // Recordatorio: sigue estático hasta que exista la entidad Rutina
+            // --- Próximo recordatorio (real, según las rutinas) ---
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -286,14 +287,24 @@ private fun RowScope.AccionRapidaCard(
     }
 }
 
+private data class ItemNavegacion(
+    val etiqueta: String,
+    val icono: ImageVector,
+    val activo: Boolean,
+    val accion: (() -> Unit)?
+)
+
 @Composable
-private fun BottomNavCenit() {
+private fun BottomNavCenit(
+    onVerProgreso: () -> Unit,
+    onVerPerfil: () -> Unit
+) {
     val items = listOf(
-        Triple("Mi Día", Icons.Filled.CalendarToday, true),
-        Triple("Progreso", Icons.Filled.Analytics, false),
-        Triple("Recursos", Icons.Filled.AutoStories, false),
-        Triple("Evaluaciones", Icons.Filled.Assignment, false),
-        Triple("Perfil", Icons.Filled.Person, false)
+        ItemNavegacion("Mi Día", Icons.Filled.CalendarToday, true, null),
+        ItemNavegacion("Progreso", Icons.Filled.Analytics, false, onVerProgreso),
+        ItemNavegacion("Recursos", Icons.Filled.AutoStories, false, null),
+        ItemNavegacion("Evaluaciones", Icons.Filled.Assignment, false, null),
+        ItemNavegacion("Perfil", Icons.Filled.Person, false, onVerPerfil)
     )
 
     Row(
@@ -305,19 +316,21 @@ private fun BottomNavCenit() {
             .navigationBarsPadding()
             .padding(vertical = 10.dp)
     ) {
-        items.forEach { (label, icono, activo) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    icono,
-                    contentDescription = label,
-                    tint = if (activo) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
+        items.forEach { item ->
+            val color = if (item.activo) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clickable(enabled = item.accion != null) { item.accion?.invoke() }
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Icon(item.icono, contentDescription = item.etiqueta, tint = color)
                 Text(
-                    label,
+                    item.etiqueta,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (activo) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    color = color
                 )
             }
         }

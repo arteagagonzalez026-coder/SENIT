@@ -1,17 +1,27 @@
 ﻿package com.example.cenit.presentation.progreso
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cenit.data.local.dao.RegistroConSituacion
 import com.example.cenit.data.local.entity.DiaSeguimientoEntity
 import com.example.cenit.domain.repository.DiaSeguimientoRepository
+import com.example.cenit.domain.repository.PerfilRepository
 import com.example.cenit.domain.repository.RegistroDiarioRepository
+import com.example.cenit.pdf.ResumenSemanalPdf
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -26,6 +36,7 @@ data class DiaProgreso(
     val positivos: Int,
     val otros: Int,
     val emojiAnimo: String?,
+    val estadoAnimo: String?,
     val esHoy: Boolean
 )
 
@@ -50,13 +61,21 @@ data class ProgresoUiState(
     val promedioSueno: Float? = null,
     val categorias: List<CategoriaFrecuente> = emptyList(),
     val insight: String = "",
-    val recientes: List<EventoReciente> = emptyList()
+    val recientes: List<EventoReciente> = emptyList(),
+    val eventosSemana: List<EventoReciente> = emptyList()
 )
+
+sealed interface ProgresoEvent {
+    object PdfGuardado : ProgresoEvent
+    object PdfError : ProgresoEvent
+}
 
 @HiltViewModel
 class ProgresoViewModel @Inject constructor(
     registroDiarioRepository: RegistroDiarioRepository,
     diaSeguimientoRepository: DiaSeguimientoRepository,
+    private val perfilRepository: PerfilRepository,
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -80,6 +99,55 @@ class ProgresoViewModel @Inject constructor(
         construirEstado(registros, diasSeguimiento)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ProgresoUiState())
 
+    private val nombrePerfil = MutableStateFlow("perfil")
+    private val _generandoPdf = MutableStateFlow(false)
+    val generandoPdf: StateFlow<Boolean> = _generandoPdf.asStateFlow()
+    private val _eventos = MutableStateFlow<ProgresoEvent?>(null)
+    val eventos: StateFlow<ProgresoEvent?> = _eventos.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            perfilRepository.obtenerPorId(perfilId)?.let { nombrePerfil.value = it.nombre }
+        }
+    }
+
+    /** Nombre que se propone en el diálogo "Guardar como" de Android. */
+    fun nombreArchivoSugerido(): String {
+        val limpio = nombrePerfil.value.trim()
+            .replace(Regex("[^\\p{L}\\p{N}]+"), "_")
+            .trim('_')
+            .ifEmpty { "perfil" }
+        return "CENIT_resumen_semanal_${limpio}_${fechas.last()}.pdf"
+    }
+
+    /** Genera el PDF y lo escribe en el archivo que el usuario eligió. */
+    fun guardarPdf(destino: Uri) {
+        viewModelScope.launch {
+            _generandoPdf.value = true
+            val resultado = withContext(Dispatchers.IO) {
+                runCatching {
+                    val estado = uiState.value
+                    val nombre = perfilRepository.obtenerPorId(perfilId)?.nombre ?: "Perfil"
+                    context.contentResolver.openOutputStream(destino)?.use { salida ->
+                        ResumenSemanalPdf.generar(
+                            salida = salida,
+                            nombrePerfil = nombre,
+                            estado = estado,
+                            desde = fechas.first(),
+                            hasta = fechas.last()
+                        )
+                    } ?: error("No se pudo abrir el archivo de destino")
+                }
+            }
+            _generandoPdf.value = false
+            _eventos.value = if (resultado.isSuccess) ProgresoEvent.PdfGuardado else ProgresoEvent.PdfError
+        }
+    }
+
+    fun eventoConsumido() {
+        _eventos.value = null
+    }
+
     private fun construirEstado(
         registros: List<RegistroConSituacion>,
         diasSeguimiento: List<DiaSeguimientoEntity>
@@ -91,12 +159,14 @@ class ProgresoViewModel @Inject constructor(
             val millis = fecha.aMillis()
             val delDia = registrosPorFecha[millis].orEmpty()
             val positivos = delDia.count { it.situacion.categoria == CATEGORIA_POSITIVA }
+            val estadoAnimo = seguimientoPorFecha[millis]?.estadoAnimo
             DiaProgreso(
                 fecha = fecha,
                 etiqueta = etiquetaDe(fecha),
                 positivos = positivos,
                 otros = delDia.size - positivos,
-                emojiAnimo = seguimientoPorFecha[millis]?.estadoAnimo?.let { emojiDe(it) },
+                emojiAnimo = estadoAnimo?.let { emojiDe(it) },
+                estadoAnimo = estadoAnimo,
                 esHoy = fecha == hoy
             )
         }
@@ -113,9 +183,8 @@ class ProgresoViewModel @Inject constructor(
             .take(4)
 
         val formato = DateTimeFormatter.ofPattern("dd/MM HH:mm")
-        val recientes = registros
+        val todosLosEventos = registros
             .sortedByDescending { it.registro.hora }
-            .take(5)
             .map {
                 EventoReciente(
                     descripcion = it.situacion.descripcion,
@@ -134,7 +203,8 @@ class ProgresoViewModel @Inject constructor(
             else diasSeguimiento.map { it.horasSueno }.average().toFloat(),
             categorias = categorias,
             insight = generarInsight(registros),
-            recientes = recientes
+            recientes = todosLosEventos.take(5),
+            eventosSemana = todosLosEventos
         )
     }
 

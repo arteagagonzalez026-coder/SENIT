@@ -1,5 +1,8 @@
 ﻿package com.example.cenit.presentation.progreso
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,12 +35,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 
@@ -44,6 +52,27 @@ fun ProgresoScreen(
     viewModel: ProgresoViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val generando by viewModel.generandoPdf.collectAsState()
+    val evento by viewModel.eventos.collectAsState()
+    val context = LocalContext.current
+
+    // Abre el diálogo del sistema "Guardar como": no necesita permisos de almacenamiento.
+    val lanzadorPdf = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destino ->
+        if (destino != null) viewModel.guardarPdf(destino)
+    }
+
+    LaunchedEffect(evento) {
+        when (evento) {
+            ProgresoEvent.PdfGuardado ->
+                Toast.makeText(context, "PDF guardado", Toast.LENGTH_LONG).show()
+            ProgresoEvent.PdfError ->
+                Toast.makeText(context, "No se pudo guardar el PDF", Toast.LENGTH_LONG).show()
+            null -> return@LaunchedEffect
+        }
+        viewModel.eventoConsumido()
+    }
 
     Box(
         modifier = Modifier
@@ -88,6 +117,36 @@ fun ProgresoScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Spacer(Modifier.height(16.dp))
+
+                // --- Descargar PDF ---
+                Button(
+                    onClick = { lanzadorPdf.launch(viewModel.nombreArchivoSugerido()) },
+                    enabled = !generando,
+                    shape = RoundedCornerShape(100),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) {
+                    if (generando) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Generando PDF…", style = MaterialTheme.typography.labelMedium)
+                    } else {
+                        Icon(Icons.Filled.Download, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Descargar resumen en PDF", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
 
                 Spacer(Modifier.height(20.dp))
 
@@ -285,7 +344,6 @@ private fun GraficaSemanal(dias: List<DiaProgreso>, maxEventos: Int) {
                         .height(alturaMaxima)
                 ) {
                     if (dia.positivos + dia.otros == 0) {
-                        // Día sin eventos: barra mínima para que se vea el espacio
                         Box(
                             modifier = Modifier
                                 .width(18.dp)
