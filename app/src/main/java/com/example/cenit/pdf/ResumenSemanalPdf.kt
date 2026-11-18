@@ -1,4 +1,4 @@
-﻿package com.example.cenit.pdf
+package com.example.cenit.pdf
 
 import android.graphics.Canvas
 import android.graphics.Color
@@ -12,7 +12,7 @@ import android.text.TextPaint
 import com.example.cenit.presentation.progreso.CategoriaFrecuente
 import com.example.cenit.presentation.progreso.DiaProgreso
 import com.example.cenit.presentation.progreso.EventoReciente
-import com.example.cenit.presentation.progreso.ProgresoUiState
+import com.example.cenit.presentation.progreso.SemanaResumen
 import java.io.OutputStream
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -51,7 +51,7 @@ object ResumenSemanalPdf {
     fun generar(
         salida: OutputStream,
         nombrePerfil: String,
-        estado: ProgresoUiState,
+        estado: SemanaResumen,
         desde: LocalDate,
         hasta: LocalDate
     ) {

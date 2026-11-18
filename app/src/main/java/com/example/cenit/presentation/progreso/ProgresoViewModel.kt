@@ -22,11 +22,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import javax.inject.Inject
 
@@ -37,7 +39,8 @@ data class DiaProgreso(
     val otros: Int,
     val emojiAnimo: String?,
     val estadoAnimo: String?,
-    val esHoy: Boolean
+    val esHoy: Boolean,
+    val esFuturo: Boolean = false
 )
 
 data class CategoriaFrecuente(
@@ -52,18 +55,28 @@ data class EventoReciente(
     val positivo: Boolean
 )
 
+/** Resumen de una semana de calendario (lunes a domingo). */
+data class SemanaResumen(
+    val inicio: LocalDate,
+    val fin: LocalDate,
+    val rangoTexto: String,
+    val dias: List<DiaProgreso>,
+    val maxEventosDia: Int,
+    val totalEventos: Int,
+    val porcentajePositivos: Int,
+    val promedioSueno: Float?,
+    val categorias: List<CategoriaFrecuente>,
+    val insight: String,
+    val eventosSemana: List<EventoReciente>
+)
+
 data class ProgresoUiState(
     val cargando: Boolean = true,
-    val dias: List<DiaProgreso> = emptyList(),
-    val maxEventosDia: Int = 0,
-    val totalEventos: Int = 0,
-    val porcentajePositivos: Int = 0,
-    val promedioSueno: Float? = null,
-    val categorias: List<CategoriaFrecuente> = emptyList(),
-    val insight: String = "",
-    val recientes: List<EventoReciente> = emptyList(),
-    val eventosSemana: List<EventoReciente> = emptyList()
+    val actual: SemanaResumen? = null,
+    val anterior: SemanaResumen? = null
 )
+
+enum class SemanaPdf { ACTUAL, ANTERIOR }
 
 sealed interface ProgresoEvent {
     object PdfGuardado : ProgresoEvent
@@ -83,20 +96,29 @@ class ProgresoViewModel @Inject constructor(
     private val zona: ZoneId = ZoneId.systemDefault()
     private val hoy: LocalDate = LocalDate.now()
 
-    // Los últimos 7 días, del más antiguo al de hoy.
-    private val fechas: List<LocalDate> = (6 downTo 0).map { hoy.minusDays(it.toLong()) }
+    // Semanas de calendario: de lunes a domingo.
+    private val inicioSemanaActual: LocalDate =
+        hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    private val inicioSemanaAnterior: LocalDate = inicioSemanaActual.minusWeeks(1)
+    private val finSemanaActual: LocalDate = inicioSemanaActual.plusDays(6)
+
+    private val formatoCorto = DateTimeFormatter.ofPattern("d MMM", Locale("es", "ES"))
 
     private fun LocalDate.aMillis(): Long = atStartOfDay(zona).toInstant().toEpochMilli()
 
     val uiState: StateFlow<ProgresoUiState> = combine(
         registroDiarioRepository.observarRegistrosEnRango(
-            perfilId, fechas.first().aMillis(), fechas.last().aMillis()
+            perfilId, inicioSemanaAnterior.aMillis(), finSemanaActual.aMillis()
         ),
         diaSeguimientoRepository.observarEnRango(
-            perfilId, fechas.first().aMillis(), fechas.last().aMillis()
+            perfilId, inicioSemanaAnterior.aMillis(), finSemanaActual.aMillis()
         )
     ) { registros, diasSeguimiento ->
-        construirEstado(registros, diasSeguimiento)
+        ProgresoUiState(
+            cargando = false,
+            actual = construirSemana(inicioSemanaActual, registros, diasSeguimiento),
+            anterior = construirSemana(inicioSemanaAnterior, registros, diasSeguimiento)
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ProgresoUiState())
 
     private val nombrePerfil = MutableStateFlow("perfil")
@@ -105,36 +127,43 @@ class ProgresoViewModel @Inject constructor(
     private val _eventos = MutableStateFlow<ProgresoEvent?>(null)
     val eventos: StateFlow<ProgresoEvent?> = _eventos.asStateFlow()
 
+    // Semana cuyo PDF se está guardando (se fija al abrir el diálogo "Guardar como").
+    private var pdfPendiente = SemanaPdf.ACTUAL
+
     init {
         viewModelScope.launch {
             perfilRepository.obtenerPorId(perfilId)?.let { nombrePerfil.value = it.nombre }
         }
     }
 
-    /** Nombre que se propone en el diálogo "Guardar como" de Android. */
-    fun nombreArchivoSugerido(): String {
+    /** Nombre propuesto en "Guardar como"; además recuerda qué semana se va a exportar. */
+    fun nombreArchivoSugerido(semana: SemanaPdf): String {
+        pdfPendiente = semana
+        val inicio = if (semana == SemanaPdf.ACTUAL) inicioSemanaActual else inicioSemanaAnterior
         val limpio = nombrePerfil.value.trim()
             .replace(Regex("[^\\p{L}\\p{N}]+"), "_")
             .trim('_')
             .ifEmpty { "perfil" }
-        return "CENIT_resumen_semanal_${limpio}_${fechas.last()}.pdf"
+        return "CENIT_resumen_semanal_${limpio}_$inicio.pdf"
     }
 
-    /** Genera el PDF y lo escribe en el archivo que el usuario eligió. */
+    /** Genera el PDF de la semana elegida y lo escribe en el archivo que el usuario eligió. */
     fun guardarPdf(destino: Uri) {
+        val estado = uiState.value
+        val semana = (if (pdfPendiente == SemanaPdf.ACTUAL) estado.actual else estado.anterior) ?: return
+
         viewModelScope.launch {
             _generandoPdf.value = true
             val resultado = withContext(Dispatchers.IO) {
                 runCatching {
-                    val estado = uiState.value
                     val nombre = perfilRepository.obtenerPorId(perfilId)?.nombre ?: "Perfil"
                     context.contentResolver.openOutputStream(destino)?.use { salida ->
                         ResumenSemanalPdf.generar(
                             salida = salida,
                             nombrePerfil = nombre,
-                            estado = estado,
-                            desde = fechas.first(),
-                            hasta = fechas.last()
+                            estado = semana,
+                            desde = semana.inicio,
+                            hasta = semana.fin
                         )
                     } ?: error("No se pudo abrir el archivo de destino")
                 }
@@ -148,12 +177,19 @@ class ProgresoViewModel @Inject constructor(
         _eventos.value = null
     }
 
-    private fun construirEstado(
+    private fun construirSemana(
+        inicio: LocalDate,
         registros: List<RegistroConSituacion>,
         diasSeguimiento: List<DiaSeguimientoEntity>
-    ): ProgresoUiState {
-        val registrosPorFecha = registros.groupBy { it.registro.fecha }
-        val seguimientoPorFecha = diasSeguimiento.associateBy { it.fecha }
+    ): SemanaResumen {
+        val fechas = (0..6).map { inicio.plusDays(it.toLong()) }
+        val desde = inicio.aMillis()
+        val hasta = fechas.last().aMillis()
+
+        val registrosSemana = registros.filter { it.registro.fecha in desde..hasta }
+        val seguimientoSemana = diasSeguimiento.filter { it.fecha in desde..hasta }
+        val registrosPorFecha = registrosSemana.groupBy { it.registro.fecha }
+        val seguimientoPorFecha = seguimientoSemana.associateBy { it.fecha }
 
         val dias = fechas.map { fecha ->
             val millis = fecha.aMillis()
@@ -167,14 +203,15 @@ class ProgresoViewModel @Inject constructor(
                 otros = delDia.size - positivos,
                 emojiAnimo = estadoAnimo?.let { emojiDe(it) },
                 estadoAnimo = estadoAnimo,
-                esHoy = fecha == hoy
+                esHoy = fecha == hoy,
+                esFuturo = fecha.isAfter(hoy)
             )
         }
 
-        val total = registros.size
-        val positivos = registros.count { it.situacion.categoria == CATEGORIA_POSITIVA }
+        val total = registrosSemana.size
+        val positivos = registrosSemana.count { it.situacion.categoria == CATEGORIA_POSITIVA }
 
-        val categorias = registros
+        val categorias = registrosSemana
             .groupBy { it.situacion.categoria }
             .map { (categoria, lista) ->
                 CategoriaFrecuente(categoria, lista.size, categoria == CATEGORIA_POSITIVA)
@@ -182,29 +219,30 @@ class ProgresoViewModel @Inject constructor(
             .sortedByDescending { it.total }
             .take(4)
 
-        val formato = DateTimeFormatter.ofPattern("dd/MM HH:mm")
-        val todosLosEventos = registros
+        val formatoMomento = DateTimeFormatter.ofPattern("dd/MM HH:mm")
+        val eventos = registrosSemana
             .sortedByDescending { it.registro.hora }
             .map {
                 EventoReciente(
                     descripcion = it.situacion.descripcion,
-                    momento = Instant.ofEpochMilli(it.registro.hora).atZone(zona).format(formato),
+                    momento = Instant.ofEpochMilli(it.registro.hora).atZone(zona).format(formatoMomento),
                     positivo = it.situacion.categoria == CATEGORIA_POSITIVA
                 )
             }
 
-        return ProgresoUiState(
-            cargando = false,
+        return SemanaResumen(
+            inicio = inicio,
+            fin = fechas.last(),
+            rangoTexto = "${inicio.format(formatoCorto)} – ${fechas.last().format(formatoCorto)}",
             dias = dias,
             maxEventosDia = dias.maxOfOrNull { it.positivos + it.otros } ?: 0,
             totalEventos = total,
             porcentajePositivos = if (total == 0) 0 else positivos * 100 / total,
-            promedioSueno = if (diasSeguimiento.isEmpty()) null
-            else diasSeguimiento.map { it.horasSueno }.average().toFloat(),
+            promedioSueno = if (seguimientoSemana.isEmpty()) null
+            else seguimientoSemana.map { it.horasSueno }.average().toFloat(),
             categorias = categorias,
-            insight = generarInsight(registros),
-            recientes = todosLosEventos.take(5),
-            eventosSemana = todosLosEventos
+            insight = generarInsight(registrosSemana),
+            eventosSemana = eventos
         )
     }
 

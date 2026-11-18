@@ -74,12 +74,15 @@ fun ProgresoScreen(
         viewModel.eventoConsumido()
     }
 
+    val actual = uiState.actual
+    val anterior = uiState.anterior
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if (uiState.cargando) {
+        if (uiState.cargando || actual == null || anterior == null) {
             CircularProgressIndicator(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.align(Alignment.Center)
@@ -102,8 +105,9 @@ fun ProgresoScreen(
                     )
                 }
 
+                // ===================== ESTA SEMANA =====================
                 Text(
-                    "ACTIVIDAD SEMANAL",
+                    "ESTA SEMANA",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary
                 )
@@ -113,210 +117,311 @@ fun ProgresoScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    "Últimos 7 días",
+                    actual.rangoTexto,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(Modifier.height(16.dp))
 
-                // --- Descargar PDF ---
-                Button(
-                    onClick = { lanzadorPdf.launch(viewModel.nombreArchivoSugerido()) },
-                    enabled = !generando,
-                    shape = RoundedCornerShape(100),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                ) {
-                    if (generando) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text("Generando PDF…", style = MaterialTheme.typography.labelMedium)
-                    } else {
-                        Icon(Icons.Filled.Download, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Descargar resumen en PDF", style = MaterialTheme.typography.labelMedium)
+                BotonPdf(
+                    texto = "Descargar resumen en PDF",
+                    generando = generando,
+                    destacado = true,
+                    onClick = {
+                        lanzadorPdf.launch(viewModel.nombreArchivoSugerido(SemanaPdf.ACTUAL))
                     }
-                }
+                )
 
                 Spacer(Modifier.height(20.dp))
 
-                // --- Gráfica de barras ---
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
-                        .padding(20.dp)
-                ) {
-                    GraficaSemanal(dias = uiState.dias, maxEventos = uiState.maxEventosDia)
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LeyendaItem("Positivos", MaterialTheme.colorScheme.secondary)
-                        LeyendaItem("Otros eventos", MaterialTheme.colorScheme.tertiary)
-                    }
-                }
+                TarjetaGrafica(actual)
 
                 Spacer(Modifier.height(12.dp))
 
-                // --- Resumen numérico ---
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    TarjetaDato(
-                        titulo = "EVENTOS",
-                        valor = "${uiState.totalEventos}",
-                        detalle = "${uiState.porcentajePositivos}% positivos"
-                    )
-                    TarjetaDato(
-                        titulo = "SUEÑO PROMEDIO",
-                        valor = uiState.promedioSueno?.let { "%.1f h".format(it) } ?: "—",
-                        detalle = "Al iniciar el día"
-                    )
-                }
+                FilaDatos(actual)
 
-                // --- Categorías más frecuentes ---
-                if (uiState.categorias.isNotEmpty()) {
+                if (actual.categorias.isNotEmpty()) {
                     Spacer(Modifier.height(24.dp))
-                    Text(
-                        "CATEGORÍAS MÁS FRECUENTES",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-
-                    val maximoCategoria = uiState.categorias.maxOf { it.total }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(16.dp))
-                            .padding(16.dp)
-                    ) {
-                        uiState.categorias.forEachIndexed { indice, categoria ->
-                            if (indice > 0) Spacer(Modifier.height(12.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    categoria.categoria,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    "${categoria.total}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { categoria.total / maximoCategoria.toFloat() },
-                                color = if (categoria.positiva) MaterialTheme.colorScheme.secondary
-                                else MaterialTheme.colorScheme.tertiary,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                            )
-                        }
-                    }
+                    BloqueCategorias(actual.categorias)
                 }
 
-                // --- Patrón ---
                 Spacer(Modifier.height(24.dp))
-                Row(
-                    verticalAlignment = Alignment.Top,
+                BloquePatron(actual.insight)
+
+                if (actual.eventosSemana.isNotEmpty()) {
+                    Spacer(Modifier.height(24.dp))
+                    BloqueEventosRecientes(actual.eventosSemana.take(5))
+                }
+
+                // ===================== RESUMEN ANTERIOR =====================
+                Spacer(Modifier.height(32.dp))
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
-                        .padding(16.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Lightbulb,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            "LO QUE MUESTRAN TUS REGISTROS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            uiState.insight,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Es una referencia basada solo en lo que registraste. No es un diagnóstico.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+                Spacer(Modifier.height(24.dp))
 
-                // --- Eventos recientes ---
-                if (uiState.recientes.isNotEmpty()) {
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        "EVENTOS RECIENTES",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    uiState.recientes.forEach { evento ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 8.dp)
-                                .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .background(
-                                        if (evento.positivo) MaterialTheme.colorScheme.secondary
-                                        else MaterialTheme.colorScheme.tertiary,
-                                        CircleShape
-                                    )
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    evento.descripcion,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    evento.momento,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                Text(
+                    "RESUMEN ANTERIOR",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Text(
+                    "Semana pasada",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    anterior.rangoTexto,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                val anteriorTieneDatos = anterior.totalEventos > 0 || anterior.promedioSueno != null
+                if (anteriorTieneDatos) {
+                    TarjetaGrafica(anterior)
+
+                    Spacer(Modifier.height(12.dp))
+
+                    FilaDatos(anterior)
+
+                    if (anterior.categorias.isNotEmpty()) {
+                        Spacer(Modifier.height(24.dp))
+                        BloqueCategorias(anterior.categorias)
                     }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    BotonPdf(
+                        texto = "Descargar PDF de la semana anterior",
+                        generando = generando,
+                        destacado = false,
+                        onClick = {
+                            lanzadorPdf.launch(viewModel.nombreArchivoSugerido(SemanaPdf.ANTERIOR))
+                        }
+                    )
+                } else {
+                    Text(
+                        "No hay registros en la semana anterior.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
+                            .padding(16.dp)
+                    )
                 }
 
                 Spacer(Modifier.height(24.dp))
                 Box(modifier = Modifier.navigationBarsPadding())
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonPdf(
+    texto: String,
+    generando: Boolean,
+    destacado: Boolean,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        enabled = !generando,
+        shape = RoundedCornerShape(100),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (destacado) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (destacado) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurface
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+    ) {
+        if (generando) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+            Spacer(Modifier.width(10.dp))
+            Text("Generando PDF…", style = MaterialTheme.typography.labelMedium)
+        } else {
+            Icon(Icons.Filled.Download, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(texto, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun TarjetaGrafica(semana: SemanaResumen) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
+            .padding(20.dp)
+    ) {
+        GraficaSemanal(dias = semana.dias, maxEventos = semana.maxEventosDia)
+        Spacer(Modifier.height(16.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LeyendaItem("Positivos", MaterialTheme.colorScheme.secondary)
+            LeyendaItem("Otros eventos", MaterialTheme.colorScheme.tertiary)
+        }
+    }
+}
+
+@Composable
+private fun FilaDatos(semana: SemanaResumen) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        TarjetaDato(
+            titulo = "EVENTOS",
+            valor = "${semana.totalEventos}",
+            detalle = "${semana.porcentajePositivos}% positivos"
+        )
+        TarjetaDato(
+            titulo = "SUEÑO PROMEDIO",
+            valor = semana.promedioSueno?.let { "%.1f h".format(it) } ?: "—",
+            detalle = "Al iniciar el día"
+        )
+    }
+}
+
+@Composable
+private fun BloqueCategorias(categorias: List<CategoriaFrecuente>) {
+    Text(
+        "CATEGORÍAS MÁS FRECUENTES",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+
+    val maximo = categorias.maxOf { it.total }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(16.dp))
+            .padding(16.dp)
+    ) {
+        categorias.forEachIndexed { indice, categoria ->
+            if (indice > 0) Spacer(Modifier.height(12.dp))
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    categoria.categoria,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    "${categoria.total}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { categoria.total / maximo.toFloat() },
+                color = if (categoria.positiva) MaterialTheme.colorScheme.secondary
+                else MaterialTheme.colorScheme.tertiary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BloquePatron(insight: String) {
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
+            .padding(16.dp)
+    ) {
+        Icon(
+            Icons.Filled.Lightbulb,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.tertiary
+        )
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                "LO QUE MUESTRAN TUS REGISTROS",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                insight,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Es una referencia basada solo en lo que registraste. No es un diagnóstico.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun BloqueEventosRecientes(eventos: List<EventoReciente>) {
+    Text(
+        "EVENTOS RECIENTES",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    eventos.forEach { evento ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .background(
+                        if (evento.positivo) MaterialTheme.colorScheme.secondary
+                        else MaterialTheme.colorScheme.tertiary,
+                        CircleShape
+                    )
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    evento.descripcion,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    evento.momento,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -333,6 +438,13 @@ private fun GraficaSemanal(dias: List<DiaProgreso>, maxEventos: Int) {
         modifier = Modifier.fillMaxWidth()
     ) {
         dias.forEach { dia ->
+            // Los días que todavía no llegan se ven atenuados.
+            val colorEtiqueta = when {
+                dia.esHoy -> MaterialTheme.colorScheme.primary
+                dia.esFuturo -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.weight(1f)
@@ -349,7 +461,8 @@ private fun GraficaSemanal(dias: List<DiaProgreso>, maxEventos: Int) {
                                 .width(18.dp)
                                 .height(4.dp)
                                 .background(
-                                    MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    if (dia.esFuturo) MaterialTheme.colorScheme.surfaceContainerHigh
+                                    else MaterialTheme.colorScheme.surfaceContainerHighest,
                                     RoundedCornerShape(2.dp)
                                 )
                         )
@@ -382,14 +495,13 @@ private fun GraficaSemanal(dias: List<DiaProgreso>, maxEventos: Int) {
                 Text(
                     dia.etiqueta,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (dia.esHoy) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colorEtiqueta
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     dia.emojiAnimo ?: "·",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colorEtiqueta
                 )
             }
         }
