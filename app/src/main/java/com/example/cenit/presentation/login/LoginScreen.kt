@@ -2,44 +2,30 @@ package com.example.cenit.presentation.login
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 
@@ -51,9 +37,11 @@ fun LoginScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val evento by viewModel.eventos.collectAsState()
+    val focusManager = LocalFocusManager.current
+    val colores = MaterialTheme.colorScheme
+
     var mostrarPassword by remember { mutableStateOf(false) }
 
-    // Reacciona al login exitoso una sola vez, y avisa al ViewModel que ya se consumió.
     LaunchedEffect(evento) {
         val eventoActual = evento
         if (eventoActual is LoginEvent.LoginExitoso) {
@@ -62,133 +50,265 @@ fun LoginScreen(
         }
     }
 
+    val hayError = uiState.error != null
+    val formularioCompleto = uiState.correo.isNotBlank() &&
+            uiState.password.isNotBlank() &&
+            uiState.grado != null
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp)
+            .background(colores.background)
+            .systemBarsPadding()
+            .imePadding(),
+        contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 440.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // --- Encabezado ---
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "CENIT",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Acompañando el día a día de tu hijo con calma y claridad",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
 
-            Spacer(Modifier.height(40.dp))
-
-            // --- Correo ---
-            OutlinedTextField(
-                value = uiState.correo,
-                onValueChange = viewModel::onCorreoChange,
-                label = { Text("Correo") },
-                leadingIcon = { Icon(Icons.Filled.Mail, contentDescription = null) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                modifier = Modifier.fillMaxWidth()
+            // ENCABEZADO
+            Text(
+                text = "CENIT",
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = colores.primary
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
 
-            // --- Contraseña ---
-            OutlinedTextField(
-                value = uiState.password,
-                onValueChange = viewModel::onPasswordChange,
-                label = { Text("Contraseña") },
-                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                trailingIcon = {
-                    IconButton(onClick = { mostrarPassword = !mostrarPassword }) {
-                        Icon(
-                            imageVector = if (mostrarPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (mostrarPassword) "Ocultar contraseña" else "Mostrar contraseña"
+            Text(
+                text = "Bienvenido de nuevo",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colores.onBackground
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                text = "Acompañando el día a día de tu hijo\ncon calma y claridad.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colores.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(28.dp))
+
+            // TARJETA DEL FORMULARIO
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = colores.surface,
+                tonalElevation = 2.dp,
+                shadowElevation = 6.dp
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+
+                    Text(
+                        text = "Iniciar sesión",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colores.onSurface
+                    )
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Text(
+                        text = "Ingresa tus datos para continuar.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colores.onSurfaceVariant
+                    )
+
+                    Spacer(Modifier.height(20.dp))
+
+                    // CORREO
+                    OutlinedTextField(
+                        value = uiState.correo,
+                        onValueChange = viewModel::onCorreoChange,
+                        label = { Text("Correo electrónico") },
+                        placeholder = { Text("ejemplo@correo.com") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Mail, contentDescription = null)
+                        },
+                        isError = hayError,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                        ),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+
+                    // CONTRASEÑA
+                    OutlinedTextField(
+                        value = uiState.password,
+                        onValueChange = viewModel::onPasswordChange,
+                        label = { Text("Contraseña") },
+                        placeholder = { Text("Ingresa tu contraseña") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Lock, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { mostrarPassword = !mostrarPassword }) {
+                                Icon(
+                                    imageVector = if (mostrarPassword)
+                                        Icons.Filled.VisibilityOff
+                                    else
+                                        Icons.Filled.Visibility,
+                                    contentDescription = if (mostrarPassword)
+                                        "Ocultar contraseña"
+                                    else
+                                        "Mostrar contraseña"
+                                )
+                            }
+                        },
+                        visualTransformation = if (mostrarPassword)
+                            VisualTransformation.None
+                        else
+                            PasswordVisualTransformation(),
+                        isError = hayError,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Next
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                        ),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+
+                    // GRADO DEL ALUMNO
+                    SelectorGrado(
+                        gradoSeleccionado = uiState.grado,
+                        onGradoSeleccionado = viewModel::onGradoChange,
+                        isError = hayError && uiState.grado == null
+                    )
+
+                    // ERROR
+                    if (uiState.error != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = uiState.error ?: "",
+                            color = colores.error,
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
-                },
-                visualTransformation = if (mostrarPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
 
-            if (uiState.error != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = uiState.error ?: "",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
+                    Spacer(Modifier.height(24.dp))
 
-            Spacer(Modifier.height(24.dp))
-
-            // --- Botón de login ---
-            Button(
-                onClick = viewModel::iniciarSesion,
-                enabled = !uiState.cargando,
-                shape = RoundedCornerShape(100),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-            ) {
-                if (uiState.cargando) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Iniciar sesión", style = MaterialTheme.typography.labelMedium)
+                    // BOTÓN
+                    Button(
+                        onClick = {
+                            focusManager.clearFocus()
+                            viewModel.iniciarSesion()
+                        },
+                        enabled = formularioCompleto && !uiState.cargando,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                    ) {
+                        if (uiState.cargando) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = colores.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Iniciar sesión", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
 
             Spacer(Modifier.height(24.dp))
 
-            // --- Ir a crear cuenta ---
+            // CREAR CUENTA
             Row(
                 horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth()
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "¿Primera vez en CENIT? ",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colores.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
                     text = "Crear cuenta",
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = colores.secondary,
+                    fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clickable { onIrACrearCuenta() }
+                    modifier = Modifier
+                        .clickable { onIrACrearCuenta() }
+                        .padding(vertical = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectorGrado(
+    gradoSeleccionado: GradoEscolar?,
+    onGradoSeleccionado: (GradoEscolar) -> Unit,
+    isError: Boolean,
+    modifier: Modifier = Modifier
+) {
+    var expandido by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expandido,
+        onExpandedChange = { expandido = !expandido },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = gradoSeleccionado?.etiqueta ?: "",
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Grado del alumno") },
+            placeholder = { Text("Selecciona de 1.º a 6.º") },
+            leadingIcon = {
+                Icon(Icons.Filled.School, contentDescription = null)
+            },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandido)
+            },
+            isError = isError,
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth()
+        )
+
+        ExposedDropdownMenu(
+            expanded = expandido,
+            onDismissRequest = { expandido = false }
+        ) {
+            GradoEscolar.entries.forEach { grado ->
+                DropdownMenuItem(
+                    text = { Text(grado.etiqueta) },
+                    onClick = {
+                        onGradoSeleccionado(grado)
+                        expandido = false
+                    }
                 )
             }
         }
