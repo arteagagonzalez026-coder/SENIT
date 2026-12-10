@@ -74,7 +74,7 @@ fun LoginScreen(
 
             // ENCABEZADO
             Text(
-                text = "CENIT",
+                text = "SENIT",
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = colores.primary
