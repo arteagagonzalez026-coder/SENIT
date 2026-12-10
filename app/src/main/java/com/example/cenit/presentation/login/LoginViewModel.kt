@@ -18,15 +18,14 @@ data class LoginUiState(
     val error: String? = null
 )
 
+sealed interface LoginEvent {
+    data class LoginExitoso(val usuarioId: Long) : LoginEvent
+}
+
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    // TU CÓDIGO ACTUAL: deja aquí tus dependencias (repositorio, casos de uso, etc.)
-    // private val repositorio: UsuarioRepository
-
+    // Aquí van tus dependencias (repositorio, etc.)
 ) : ViewModel() {
-    sealed interface LoginEvent {
-        data class LoginExitoso(val usuarioId: Long) : LoginEvent
-    }
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
@@ -62,7 +61,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
 
-            // TU CÓDIGO ACTUAL: aquí va tu validación del usuario.
+            // Aquí va tu validación real del usuario.
             // Si es exitosa:
             //   _eventos.value = LoginEvent.LoginExitoso(usuarioId)
             // Si falla:
