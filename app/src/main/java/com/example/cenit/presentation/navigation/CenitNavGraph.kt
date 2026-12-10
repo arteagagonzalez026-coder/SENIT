@@ -22,6 +22,7 @@ import com.example.cenit.presentation.midia.MiDiaScreen
 import com.example.cenit.presentation.perfil.PerfilSelectionScreen
 import com.example.cenit.presentation.progreso.ProgresoScreen
 import com.example.cenit.presentation.recomendacion.RecomendacionScreen
+import com.example.cenit.presentation.recursos.RecursosScreen
 import com.example.cenit.presentation.register.RegisterScreen
 import com.example.cenit.presentation.registrarevento.RegistrarEventoScreen
 import com.example.cenit.presentation.resumendia.ResumenDiaScreen
@@ -42,6 +43,8 @@ object Rutas {
     const val RUTINAS = "rutinas/{perfilId}"
     const val RUTINA_FORM = "rutina_form/{perfilId}/{rutinaId}"
     const val CUENTA = "cuenta/{perfilId}"
+    const val RECURSOS = "recursos/{perfilId}"
+    fun recursos(perfilId: Long) = "recursos/$perfilId"
 
     fun seleccionPerfil(usuarioId: Long) = "seleccion_perfil/$usuarioId"
     fun miDia(perfilId: Long) = "mi_dia/$perfilId"
@@ -142,6 +145,9 @@ fun CenitNavGraph(
                 },
                 onVerRutinas = {
                     navController.navigate(Rutas.rutinas(perfilId))
+                },
+                onVerRecursos = {
+                    navController.navigate(Rutas.recursos(perfilId))
                 },
                 onVerPerfil = {
                     navController.navigate(Rutas.cuenta(perfilId))
@@ -273,8 +279,20 @@ fun CenitNavGraph(
                 }
             )
         }
+        composable(
+            route = Rutas.RECURSOS,
+            arguments = listOf(navArgument("perfilId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val perfilId = backStackEntry.arguments?.getLong("perfilId") ?: 0L
+            RecursosScreen(
+                onVerMiDia = { navController.popBackStack(Rutas.MI_DIA, inclusive = false) },
+                onVerProgreso = { navController.navigate(Rutas.progreso(perfilId)) },
+                onVerPerfil = { navController.navigate(Rutas.cuenta(perfilId)) }
+            )
+        }
     }
 }
+
 
 @Composable
 private fun PantallaCarga() {

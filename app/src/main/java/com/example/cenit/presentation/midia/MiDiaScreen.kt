@@ -54,13 +54,14 @@ fun MiDiaScreen(
     onVerProgreso: () -> Unit = {},
     onComenzarSeguimiento: () -> Unit = {},
     onVerPerfil: () -> Unit = {},
+    onVerRecursos: () -> Unit = {},
     viewModel: MiDiaViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { BottomNavCenit(onVerProgreso = onVerProgreso, onVerPerfil = onVerPerfil) }
+        bottomBar = { BottomNavCenit(onVerProgreso = onVerProgreso, onVerRecursos = onVerRecursos, onVerPerfil = onVerPerfil) }
     ) { innerPadding ->
 
         if (uiState.cargando) {
@@ -297,12 +298,13 @@ private data class ItemNavegacion(
 @Composable
 private fun BottomNavCenit(
     onVerProgreso: () -> Unit,
+    onVerRecursos: () -> Unit,
     onVerPerfil: () -> Unit
 ) {
     val items = listOf(
         ItemNavegacion("Mi Día", Icons.Filled.CalendarToday, true, null),
         ItemNavegacion("Progreso", Icons.Filled.Analytics, false, onVerProgreso),
-        ItemNavegacion("Recursos", Icons.Filled.AutoStories, false, null),
+        ItemNavegacion("Recursos", Icons.Filled.AutoStories, false, onVerRecursos),
         ItemNavegacion("Evaluaciones", Icons.Filled.Assignment, false, null),
         ItemNavegacion("Perfil", Icons.Filled.Person, false, onVerPerfil)
     )
